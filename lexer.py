@@ -71,6 +71,19 @@ class Lexer:
         token_type = KEYWORDS.get(value, TokenType.ID)
         self.add_token(token_type, value, start_line, start_column)
 
+    def is_digit(self, ch) -> bool:
+        return ch is not None and ch.isdigit()
+
+    def read_number(self):
+        start_line = self.line
+        start_column = self.column
+        value = ""
+
+        while self.is_digit(self.current_char()):
+            value += self.advance()
+
+        self.add_token(TokenType.NUMBER, value, start_line, start_column)
+
     def tokenize(self):
         while not self.is_at_end():
             self.skip_whitespace()
@@ -84,6 +97,10 @@ class Lexer:
 
             if self.is_identifier_start(ch):
                 self.read_identifier_or_keyword()
+                continue
+
+            if self.is_digit(ch):
+                self.read_number()
                 continue
 
             raise LexicalError(
