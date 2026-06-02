@@ -1,10 +1,5 @@
 from tokens import Token
-from token_type import (
-    TokenType,
-    KEYWORDS,
-    MULTI_CHAR_TOKENS,
-    SINGLE_CHAR_TOKENS,
-)
+from token_type import TokenType
 from errors import LexicalError
 
 
@@ -16,17 +11,65 @@ class Lexer:
         self.column = 1
         self.tokens = []
 
+    def is_at_end(self) -> bool:
+        return self.pos >= len(self.source)
+
     def current_char(self):
-        pass
+        if self.is_at_end():
+            return None
+        return self.source[self.pos]
 
     def peek(self, offset=1):
-        pass
+        index = self.pos + offset
+        if index >= len(self.source):
+            return None
+        return self.source[index]
 
     def advance(self):
-        pass
+        ch = self.current_char()
 
-    def add_token(self, token_type, value, line, column):
-        pass
+        if ch is None:
+            return None
+
+        self.pos += 1
+
+        if ch == "\n":
+            self.line += 1
+            self.column = 1
+        else:
+            self.column += 1
+
+        return ch
+
+    def add_token(self, token_type: TokenType, value: str, line: int, column: int):
+        token = Token(token_type, value, line, column)
+        self.tokens.append(token)
+
+    def skip_whitespace(self):
+        while not self.is_at_end():
+            ch = self.current_char()
+
+            if ch in (" ", "\t", "\r", "\n"):
+                self.advance()
+            else:
+                break
 
     def tokenize(self):
-        pass
+        while not self.is_at_end():
+            self.skip_whitespace()
+
+            if self.is_at_end():
+                break
+
+            ch = self.current_char()
+            start_line = self.line
+            start_column = self.column
+
+            raise LexicalError(
+                f"Unexpected character '{ch}'",
+                start_line,
+                start_column
+            )
+
+        self.add_token(TokenType.EOF, "", self.line, self.column)
+        return self.tokens
