@@ -1,5 +1,5 @@
 from tokens import Token
-from token_type import TokenType
+from token_type import TokenType, KEYWORDS
 from errors import LexicalError
 
 
@@ -54,6 +54,23 @@ class Lexer:
             else:
                 break
 
+    def is_identifier_start(self, ch) -> bool:
+        return ch is not None and (ch.isalpha() or ch == "_")
+
+    def is_identifier_part(self, ch) -> bool:
+        return ch is not None and (ch.isalnum() or ch == "_")
+
+    def read_identifier_or_keyword(self):
+        start_line = self.line
+        start_column = self.column
+        value = ""
+
+        while self.is_identifier_part(self.current_char()):
+            value += self.advance()
+
+        token_type = KEYWORDS.get(value, TokenType.ID)
+        self.add_token(token_type, value, start_line, start_column)
+
     def tokenize(self):
         while not self.is_at_end():
             self.skip_whitespace()
@@ -64,6 +81,10 @@ class Lexer:
             ch = self.current_char()
             start_line = self.line
             start_column = self.column
+
+            if self.is_identifier_start(ch):
+                self.read_identifier_or_keyword()
+                continue
 
             raise LexicalError(
                 f"Unexpected character '{ch}'",
