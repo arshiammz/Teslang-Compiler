@@ -1,0 +1,4 @@
+text :: mstr = """hello
+this is line two
+bye""";
+x :: int = 10;

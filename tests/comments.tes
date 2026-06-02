@@ -1,0 +1,7 @@
+x :: int = 10;
+
+</ outer comment
+    </ inner comment />
+/>
+
+y :: int = 20;

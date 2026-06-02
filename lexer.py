@@ -124,6 +124,114 @@ class Lexer:
 
         return False
 
+    def skip_comment(self):
+        start_line = self.line
+        start_column = self.column
+
+        # consume opening </
+        self.advance()
+        self.advance()
+
+        depth = 1
+
+        while depth > 0:
+            if self.is_at_end():
+                raise LexicalError(
+                    "Unterminated comment",
+                    start_line,
+                    start_column
+                )
+
+            ch = self.current_char()
+            next_char = self.peek()
+
+            if ch == "<" and next_char == "/":
+                self.advance()
+                self.advance()
+                depth += 1
+
+            elif ch == "/" and next_char == ">":
+                self.advance()
+                self.advance()
+                depth -= 1
+
+            else:
+                self.advance()
+
+    def read_string(self):
+        start_line = self.line
+        start_column = self.column
+
+        quote = self.current_char()
+        value = ""
+
+        # consume opening quote
+        self.advance()
+
+        while not self.is_at_end():
+            ch = self.current_char()
+
+            if ch == quote:
+                self.advance()
+                self.add_token(TokenType.STRING, value, start_line, start_column)
+                return
+
+            if ch == "\n":
+                raise LexicalError(
+                    "Unterminated string",
+                    start_line,
+                    start_column
+                )
+
+            if ch == "\\":
+                value += self.advance()
+
+                if self.is_at_end():
+                    raise LexicalError(
+                        "Unterminated string",
+                        start_line,
+                        start_column
+                    )
+
+                value += self.advance()
+                continue
+
+            value += self.advance()
+
+        raise LexicalError(
+            "Unterminated string",
+            start_line,
+            start_column
+        )
+
+    def read_multiline_string(self):
+        start_line = self.line
+        start_column = self.column
+        value = ""
+
+        # consume opening """
+        self.advance()
+        self.advance()
+        self.advance()
+
+        while not self.is_at_end():
+            ch = self.current_char()
+
+            if ch == '"' and self.peek() == '"' and self.peek(2) == '"':
+                self.advance()
+                self.advance()
+                self.advance()
+                self.add_token(TokenType.MSTRING, value, start_line, start_column)
+                return
+
+            value += self.advance()
+
+        raise LexicalError(
+            "Unterminated multi-line string",
+            start_line,
+            start_column
+        )
+
     def tokenize(self):
         while not self.is_at_end():
             self.skip_whitespace()
@@ -134,6 +242,18 @@ class Lexer:
             ch = self.current_char()
             start_line = self.line
             start_column = self.column
+
+            if ch == "<" and self.peek() == "/":
+                self.skip_comment()
+                continue
+
+            if ch == '"' and self.peek() == '"' and self.peek(2) == '"':
+                self.read_multiline_string()
+                continue
+
+            if ch == '"' or ch == "'":
+                self.read_string()
+                continue
 
             if self.is_identifier_start(ch):
                 self.read_identifier_or_keyword()
