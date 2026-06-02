@@ -1,5 +1,10 @@
 from tokens import Token
-from token_type import TokenType, KEYWORDS
+from token_type import (
+    TokenType,
+    KEYWORDS,
+    MULTI_CHAR_TOKENS,
+    SINGLE_CHAR_TOKENS,
+)
 from errors import LexicalError
 
 
@@ -84,6 +89,41 @@ class Lexer:
 
         self.add_token(TokenType.NUMBER, value, start_line, start_column)
 
+    def read_operator_or_symbol(self) -> bool:
+        start_line = self.line
+        start_column = self.column
+
+        two_chars = self.current_char()
+        next_char = self.peek()
+
+        if next_char is not None:
+            two_chars += next_char
+
+            if two_chars in MULTI_CHAR_TOKENS:
+                self.advance()
+                self.advance()
+                self.add_token(
+                    MULTI_CHAR_TOKENS[two_chars],
+                    two_chars,
+                    start_line,
+                    start_column
+                )
+                return True
+
+        ch = self.current_char()
+
+        if ch in SINGLE_CHAR_TOKENS:
+            self.advance()
+            self.add_token(
+                SINGLE_CHAR_TOKENS[ch],
+                ch,
+                start_line,
+                start_column
+            )
+            return True
+
+        return False
+
     def tokenize(self):
         while not self.is_at_end():
             self.skip_whitespace()
@@ -101,6 +141,9 @@ class Lexer:
 
             if self.is_digit(ch):
                 self.read_number()
+                continue
+
+            if self.read_operator_or_symbol():
                 continue
 
             raise LexicalError(
