@@ -6,7 +6,6 @@ from errors import LexicalError
 
 def main():
     source = sys.stdin.read()
-
     lexer = Lexer(source)
 
     try:
@@ -19,7 +18,8 @@ def main():
             print(token)
 
     except LexicalError as error:
-        print(error)
+        print(error, file=sys.stderr)
+        sys.exit(1)
 
 
 if __name__ == "__main__":

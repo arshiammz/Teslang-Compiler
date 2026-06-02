@@ -1,0 +1,19 @@
+funk main() => int {
+    x :: int = 10;
+    y :: int = scan();
+
+    </ outer comment
+        </ inner comment />
+    />
+
+    name :: str = "ali";
+    text :: mstr = """hello
+this is line two
+bye""";
+
+    if x >= y && y != 0 {
+        print(x);
+    }
+
+    return x;
+}
