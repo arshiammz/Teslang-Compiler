@@ -1,0 +1,11 @@
+funk <int> add(a as int, b as int)
+{
+return a + b;
+}
+
+funk <int> main()
+{
+x :: int = add(20, 22);
+print(x);
+return x;
+}

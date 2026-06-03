@@ -60,10 +60,19 @@ class Lexer:
                 break
 
     def is_identifier_start(self, ch) -> bool:
-        return ch is not None and (ch.isalpha() or ch == "_")
+        return ch is not None and (
+            ("a" <= ch <= "z") or
+            ("A" <= ch <= "Z") or
+            ch == "_"
+        )
 
     def is_identifier_part(self, ch) -> bool:
-        return ch is not None and (ch.isalnum() or ch == "_")
+        return ch is not None and (
+            ("a" <= ch <= "z") or
+            ("A" <= ch <= "Z") or
+            ("0" <= ch <= "9") or
+            ch == "_"
+        )
 
     def read_identifier_or_keyword(self):
         start_line = self.line
@@ -128,7 +137,6 @@ class Lexer:
         start_line = self.line
         start_column = self.column
 
-        # consume opening </
         self.advance()
         self.advance()
 
@@ -165,7 +173,6 @@ class Lexer:
         quote = self.current_char()
         value = ""
 
-        # consume opening quote
         self.advance()
 
         while not self.is_at_end():
@@ -209,7 +216,6 @@ class Lexer:
         start_column = self.column
         value = ""
 
-        # consume opening """
         self.advance()
         self.advance()
         self.advance()

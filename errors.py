@@ -29,3 +29,9 @@ class SemanticError(Exception):
         super().__init__(
             f"SemanticError at line {line}, column {column}: {message}"
         )
+
+
+class CodeGenError(Exception):
+    def __init__(self, message: str):
+        self.message = message
+        super().__init__(f"CodeGenError: {message}")

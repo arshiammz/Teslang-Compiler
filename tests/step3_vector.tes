@@ -1,0 +1,13 @@
+funk <int> main()
+{
+v :: vector = list(3);
+
+v[0] = 10;
+v[1] = 20;
+v[2] = 30;
+
+x :: int = v[0] + v[1] + v[2];
+
+print(x);
+return x;
+}

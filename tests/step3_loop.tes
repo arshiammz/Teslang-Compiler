@@ -1,0 +1,14 @@
+funk <int> main()
+{
+i :: int = 0;
+sum :: int = 0;
+
+while [[ i < 5 ]]
+begin
+sum = sum + i;
+i = i + 1;
+endwhile
+
+print(sum);
+return sum;
+}

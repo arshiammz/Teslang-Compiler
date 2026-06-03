@@ -1,0 +1,6 @@
+funk <int> main()
+{
+x :: int = 2 + 3 * 4;
+print(x);
+return x;
+}

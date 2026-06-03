@@ -1,0 +1,7 @@
+funk <int> main()
+{
+x :: int = scan();
+y :: int = x + 5;
+print(y);
+return y;
+}
