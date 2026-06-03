@@ -1,0 +1,13 @@
+funk <int> sum(a as int, b as int)
+{
+result :: int = 0;
+result = a + b;
+return result;
+}
+
+funk <int> main()
+{
+x :: int = sum(1, 2);
+print(x);
+return x;
+}

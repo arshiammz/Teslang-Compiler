@@ -1,0 +1,5 @@
+funk <int> main()
+{
+x :: int = unknown(1);
+return x;
+}

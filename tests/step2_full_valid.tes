@@ -1,0 +1,52 @@
+funk <int> sum(a as int, b as int)
+{
+result :: int = a + b;
+return result;
+}
+
+funk <int> fact(n as int)
+{
+if [[ n < 2 ]]
+begin
+return 1;
+else
+return n * fact(n - 1);
+endif
+}
+
+funk <null> fill(v as vector, n as int)
+{
+i :: int = 0;
+
+while [[ i < n ]]
+begin
+v[i] = i;
+i = i + 1;
+endwhile
+
+return;
+}
+
+funk <int> main()
+{
+v :: vector = list(5);
+fill(v, 5);
+
+x :: int = v[2];
+y :: int = sum(x, 10);
+z :: int = y > 10 ? y : 10;
+
+do
+begin
+z = z - 1;
+while [[ z > 10 ]]
+endwhile
+
+for (i = 0 to length(v))
+begin
+x = x + 1;
+endfor
+
+print(x);
+return fact(5);
+}

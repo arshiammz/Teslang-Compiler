@@ -1,0 +1,4 @@
+funk <str> main()
+{
+return "hello";
+}

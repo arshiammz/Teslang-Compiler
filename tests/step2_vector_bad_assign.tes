@@ -1,0 +1,6 @@
+funk <int> main()
+{
+v :: vector = list(5);
+v[0] = "bad";
+return 0;
+}

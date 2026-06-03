@@ -1,0 +1,8 @@
+funk <int> main()
+{
+v :: vector = list(5);
+v[0] = 10;
+x :: int = v[0];
+n :: int = length(v);
+return x + n;
+}

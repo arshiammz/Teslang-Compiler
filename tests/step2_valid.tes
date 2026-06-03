@@ -1,0 +1,18 @@
+funk <int> sum(a as int, b as int)
+{
+result :: int = 0;
+result = a + b;
+return result;
+}
+
+funk <int> fact(n as int)
+{
+if [[ n < 2 ]]
+begin
+return 1;
+endif
+
+return n * fact(n - 1);
+}
+
+funk <int> inc(x as int) => return x + 1;

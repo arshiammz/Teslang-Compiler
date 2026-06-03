@@ -1,0 +1,4 @@
+funk <int> sum(a as int, b as int)
+{
+return a + b;
+}

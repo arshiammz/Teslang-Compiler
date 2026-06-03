@@ -1,0 +1,11 @@
+funk <int> main()
+{
+x :: int = 10;
+
+if [[ x ]]
+begin
+return 1;
+endif
+
+return 0;
+}

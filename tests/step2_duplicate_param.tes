@@ -1,0 +1,9 @@
+funk <int> sum(a as int, a as int)
+{
+return a;
+}
+
+funk <int> main()
+{
+return sum(1, 2);
+}

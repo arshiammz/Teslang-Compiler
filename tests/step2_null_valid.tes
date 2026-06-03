@@ -1,0 +1,11 @@
+funk <null> say(x as int)
+{
+print(x);
+return;
+}
+
+funk <int> main()
+{
+say(10);
+return 0;
+}

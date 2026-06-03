@@ -1,0 +1,4 @@
+funk <int> main(x as int)
+{
+return x;
+}

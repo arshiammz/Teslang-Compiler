@@ -1,0 +1,5 @@
+funk <int> main()
+{
+x :: int = length(10);
+return x;
+}
