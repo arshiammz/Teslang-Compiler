@@ -1,0 +1,14 @@
+funk <int> main()
+{
+    x :: int;
+    b :: bool = false;
+
+    if [[ b ]]
+    begin
+        x = 1;
+    else
+        x = 2;
+    endif
+
+    return x;
+}

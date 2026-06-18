@@ -39,7 +39,7 @@ class SemanticAnalyzer:
             },
             "print": {
                 "return_type": "null",
-                "params": ["any"],
+                "params": ["printable"],
                 "variadic": False,
             },
             "list": {
@@ -59,6 +59,8 @@ class SemanticAnalyzer:
             },
         }
 
+        self.printable_types = {"int", "bool", "str", "mstr"}
+
     def normalize_type(self, type_name: str) -> str:
         if type_name == "void":
             return "null"
@@ -70,6 +72,88 @@ class SemanticAnalyzer:
 
         for function in program.functions:
             self.visit_function(function)
+
+    def snapshot_initialization(self):
+        """
+        Capture the initialized/uninitialized state of all currently visible
+        symbols.  This is used for definite-assignment analysis around control
+        flow.  Declarations inside temporary branch/loop scopes are intentionally
+        ignored when the snapshot is restored or merged.
+        """
+        snapshot = {}
+
+        for scope in self.symbol_table.scopes:
+            for symbol in scope.values():
+                snapshot[id(symbol)] = (symbol, symbol.initialized)
+
+        return snapshot
+
+    def restore_initialization(self, snapshot):
+        for symbol, initialized in snapshot.values():
+            symbol.initialized = initialized
+
+    def get_initialized_from_snapshot(self, snapshot, symbol_id, default=False):
+        if symbol_id not in snapshot:
+            return default
+        return snapshot[symbol_id][1]
+
+    def analyze_scoped_statements_from_snapshot(self, statements, snapshot):
+        """
+        Analyze a branch/loop body from a known incoming initialization state.
+        The caller receives the outgoing state, but the global analyzer state is
+        restored to the incoming state afterwards.
+        """
+        self.restore_initialization(snapshot)
+        self.symbol_table.push_scope()
+
+        has_return = False
+        for statement in statements:
+            if self.visit_statement(statement):
+                has_return = True
+
+        outgoing_snapshot = self.snapshot_initialization()
+        self.symbol_table.pop_scope()
+        self.restore_initialization(snapshot)
+
+        return has_return, outgoing_snapshot
+
+    def merge_if_initialization(
+        self,
+        incoming_snapshot,
+        then_snapshot,
+        else_snapshot,
+        then_returns,
+        else_returns,
+    ):
+        """
+        Merge definite-assignment information after an if/else.
+
+        A variable is definitely initialized after the if only if it is
+        initialized on every path that can continue past the if.  If one branch
+        always returns, only the other branch contributes to the continuing
+        state.  If there is no else branch, the implicit else path is the
+        incoming state.
+        """
+        for symbol_id, (symbol, incoming_initialized) in incoming_snapshot.items():
+            then_initialized = self.get_initialized_from_snapshot(
+                then_snapshot,
+                symbol_id,
+                incoming_initialized,
+            )
+            else_initialized = self.get_initialized_from_snapshot(
+                else_snapshot,
+                symbol_id,
+                incoming_initialized,
+            )
+
+            if then_returns and else_returns:
+                symbol.initialized = incoming_initialized
+            elif then_returns:
+                symbol.initialized = else_initialized
+            elif else_returns:
+                symbol.initialized = then_initialized
+            else:
+                symbol.initialized = then_initialized and else_initialized
 
     def collect_functions(self, program: Program):
         for function in program.functions:
@@ -207,11 +291,27 @@ class SemanticAnalyzer:
                     statement.column,
                 )
 
-            then_returns = self.visit_scoped_statements(statement.then_body)
+            incoming_snapshot = self.snapshot_initialization()
+            then_returns, then_snapshot = self.analyze_scoped_statements_from_snapshot(
+                statement.then_body,
+                incoming_snapshot,
+            )
 
             else_returns = False
+            else_snapshot = incoming_snapshot
             if statement.else_body is not None:
-                else_returns = self.visit_scoped_statements(statement.else_body)
+                else_returns, else_snapshot = self.analyze_scoped_statements_from_snapshot(
+                    statement.else_body,
+                    incoming_snapshot,
+                )
+
+            self.merge_if_initialization(
+                incoming_snapshot,
+                then_snapshot,
+                else_snapshot,
+                then_returns,
+                else_returns,
+            )
 
             return then_returns and else_returns
 
@@ -225,7 +325,12 @@ class SemanticAnalyzer:
                     statement.column,
                 )
 
-            self.visit_scoped_statements(statement.body)
+            incoming_snapshot = self.snapshot_initialization()
+            self.analyze_scoped_statements_from_snapshot(
+                statement.body,
+                incoming_snapshot,
+            )
+            self.restore_initialization(incoming_snapshot)
             return False
 
         if isinstance(statement, DoWhileStmt):
@@ -253,6 +358,7 @@ class SemanticAnalyzer:
                     statement.column,
                 )
 
+            incoming_snapshot = self.snapshot_initialization()
             self.symbol_table.push_scope()
 
             self.symbol_table.define(
@@ -271,6 +377,7 @@ class SemanticAnalyzer:
                     has_return = True
 
             self.symbol_table.pop_scope()
+            self.restore_initialization(incoming_snapshot)
             return has_return
 
         if isinstance(statement, FunctionDecl):
@@ -346,6 +453,13 @@ class SemanticAnalyzer:
         value_type = self.evaluate_expr(statement.value)
 
         if expected_type == "null":
+            if (
+                self.current_function is not None
+                and self.current_function.name == "main"
+                and value_type == "int"
+            ):
+                return
+
             raise SemanticError(
                 "Null function cannot return a value",
                 statement.line,
@@ -604,6 +718,14 @@ class SemanticAnalyzer:
         )
 
     def evaluate_function_call(self, expr: FunctionCall) -> str:
+        if expr.name == "exit" and self.current_function is not None:
+            if self.current_function.name != "main":
+                raise SemanticError(
+                    "exit() can only be used inside the 'main' function",
+                    expr.line,
+                    expr.column,
+                )
+
         if expr.name in self.builtins:
             signature = self.builtins[expr.name]
             return self.check_call_signature(
@@ -641,6 +763,17 @@ class SemanticAnalyzer:
 
             if expected_type == "any":
                 continue
+
+            if expected_type == "printable":
+                if arg_type in self.printable_types:
+                    continue
+
+                allowed = ", ".join(sorted(self.printable_types))
+                raise SemanticError(
+                    f"Argument {index + 1} of function '{expr.name}' must be printable ({allowed}), got '{arg_type}'",
+                    expr.line,
+                    expr.column,
+                )
 
             if not self.is_assignable(expected_type, arg_type):
                 raise SemanticError(

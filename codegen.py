@@ -34,12 +34,149 @@ class CodeGenerator:
         self.current_function = None
 
     def generate(self, program: Program) -> str:
+        self.reject_unsupported_backend_features(program)
         self.lines = []
 
         for function in program.functions:
             self.generate_function(function)
 
         return "\n".join(self.lines) + "\n"
+
+    def normalize_type(self, type_name: str) -> str:
+        if type_name == "void":
+            return "null"
+        return type_name
+
+    def reject_unsupported_backend_features(self, program: Program):
+        """
+        The TesLang front-end recognizes str/mstr, but the provided TSVM target
+        has only integer registers, memory words, and integer I/O.  Reject these
+        features before emitting partial or misleading IR.
+        """
+        for function in program.functions:
+            if self.normalize_type(function.return_type) in ("str", "mstr"):
+                raise CodeGenError(
+                    "TSVM backend does not support functions returning str/mstr"
+                )
+
+            for param in function.params:
+                if self.normalize_type(param.param_type) in ("str", "mstr"):
+                    raise CodeGenError(
+                        "TSVM backend does not support str/mstr parameters"
+                    )
+
+            for statement in function.body:
+                self.reject_unsupported_statement(statement)
+
+    def reject_unsupported_statement(self, statement):
+        if isinstance(statement, VarDecl):
+            if self.normalize_type(statement.var_type) in ("str", "mstr"):
+                raise CodeGenError(
+                    "TSVM backend does not support str/mstr variables"
+                )
+
+            if statement.initializer is not None:
+                self.reject_unsupported_expr(statement.initializer)
+            return
+
+        if isinstance(statement, ReturnStmt):
+            if statement.value is not None:
+                self.reject_unsupported_expr(statement.value)
+            return
+
+        if isinstance(statement, ExprStmt):
+            self.reject_unsupported_expr(statement.expr)
+            return
+
+        if isinstance(statement, BlockStmt):
+            for stmt in statement.statements:
+                self.reject_unsupported_statement(stmt)
+            return
+
+        if isinstance(statement, IfStmt):
+            self.reject_unsupported_expr(statement.condition)
+            for stmt in statement.then_body:
+                self.reject_unsupported_statement(stmt)
+            if statement.else_body is not None:
+                for stmt in statement.else_body:
+                    self.reject_unsupported_statement(stmt)
+            return
+
+        if isinstance(statement, WhileStmt):
+            self.reject_unsupported_expr(statement.condition)
+            for stmt in statement.body:
+                self.reject_unsupported_statement(stmt)
+            return
+
+        if isinstance(statement, DoWhileStmt):
+            for stmt in statement.body:
+                self.reject_unsupported_statement(stmt)
+            self.reject_unsupported_expr(statement.condition)
+            return
+
+        if isinstance(statement, ForStmt):
+            self.reject_unsupported_expr(statement.start_expr)
+            self.reject_unsupported_expr(statement.end_expr)
+            for stmt in statement.body:
+                self.reject_unsupported_statement(stmt)
+            return
+
+        if isinstance(statement, FunctionDecl):
+            raise CodeGenError("Nested function declarations are not supported")
+
+    def reject_unsupported_expr(self, expr):
+        if isinstance(expr, Literal):
+            if self.normalize_type(expr.literal_type) in ("str", "mstr"):
+                raise CodeGenError(
+                    "TSVM backend does not support str/mstr literals"
+                )
+            return
+
+        if isinstance(expr, Identifier):
+            return
+
+        if isinstance(expr, Assignment):
+            self.reject_unsupported_expr(expr.value)
+            return
+
+        if isinstance(expr, IndexAssignment):
+            self.reject_unsupported_expr(expr.target)
+            self.reject_unsupported_expr(expr.index)
+            self.reject_unsupported_expr(expr.value)
+            return
+
+        if isinstance(expr, BinaryExpr):
+            self.reject_unsupported_expr(expr.left)
+            self.reject_unsupported_expr(expr.right)
+            return
+
+        if isinstance(expr, UnaryExpr):
+            self.reject_unsupported_expr(expr.operand)
+            return
+
+        if isinstance(expr, TernaryExpr):
+            self.reject_unsupported_expr(expr.condition)
+            self.reject_unsupported_expr(expr.true_expr)
+            self.reject_unsupported_expr(expr.false_expr)
+            return
+
+        if isinstance(expr, FunctionCall):
+            for arg in expr.args:
+                self.reject_unsupported_expr(arg)
+            return
+
+        if isinstance(expr, IndexExpr):
+            self.reject_unsupported_expr(expr.target)
+            self.reject_unsupported_expr(expr.index)
+            return
+
+        if isinstance(expr, ListExpr):
+            for element in expr.elements:
+                self.reject_unsupported_expr(element)
+            return
+
+    def is_exit_call_expr(self, expr) -> bool:
+        return isinstance(expr, FunctionCall) and expr.name == "exit"
 
     def emit(self, line: str = ""):
         self.lines.append(line)
@@ -130,7 +267,7 @@ class CodeGenerator:
 
         if isinstance(statement, ExprStmt):
             self.generate_expr(statement.expr)
-            return False
+            return self.is_exit_call_expr(statement.expr)
 
         if isinstance(statement, BlockStmt):
             self.push_scope()
