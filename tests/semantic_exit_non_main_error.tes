@@ -1,0 +1,10 @@
+funk <int> f()
+{
+    exit(1);
+    return 0;
+}
+
+funk <int> main()
+{
+    return f();
+}

@@ -1,0 +1,12 @@
+funk <int> main()
+{
+    x :: int;
+    b :: bool = false;
+
+    while [[ b ]]
+    begin
+        x = 1;
+    endwhile
+
+    return x;
+}
